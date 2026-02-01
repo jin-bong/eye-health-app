@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+
+    <!-- 모바일 기본 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <!-- iOS 홈화면(웹앱) 최적화 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="눈 건강 매니저">
+    <meta name="theme-color" content="#3b82f6">
+
+    <title>눈 건강 매니저</title>
+
+    <!-- Tailwind CDN (온라인 상태 필요) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            background-color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+        .check-btn-tear {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .check-btn-tear.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+            transform: scale(0.92);
+        }
+        .check-btn-compress.active {
+            background-color: #10b981;
+            color: white;
+            border-color: #10b981;
+        }
+        .progress-bar {
+            height: 8px;
+            background-color: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: #3b82f6;
+            transition: width 0.4s ease-out;
+        }
+        button:active {
+            opacity: 0.7;
+        }
+    </style>
+</head>
+
+<body class="p-4 pb-24">
+    <div class="max-w-md mx-auto">
+        <!-- Dashboard -->
+        <div class="card p-6 mb-6 border border-blue-100 bg-gradient-to-br from-white to-blue-50">
+            <h2 class="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2 text-center">오늘의 목표 달성도</h2>
+            <div class="flex justify-between items-end mb-4 px-2">
+                <div>
+                    <span id="main-count" class="text-6xl font-black text-blue-600 tracking-tighter">0</span>
+                    <span id="main-goal" class="text-xl text-blue-300 font-bold ml-1">/ 3</span>
+                </div>
+                <div class="text-right">
+                    <p id="compress-badge" class="text-[10px] font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-400">♨️ 찜질 전</p>
+                </div>
+            </div>
+            <div class="progress-bar mx-2">
+                <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Notification Banner -->
+        <div id="permission-banner" class="card p-5 mb-6 bg-amber-50 border border-amber-100 text-center">
+            <p class="text-xs text-amber-800 mb-3 font-semibold">정기 알림을 받으려면 권한 허용이 필요합니다.</p>
+            <button onclick="requestPermission()" class="bg-amber-500 text-white px-6 py-2 rounded-full font-bold text-xs shadow-md active:bg-amber-600 transition">
+                알림 권한 허용
+            </button>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-gray-800 font-black text-sm flex items-center">
+                    <span class="mr-2">💧</span> 눈물액 기록
+                </h3>
+                <span id="last-tear-time" class="text-[10px] text-blue-400 font-medium italic"></span>
+            </div>
+            <div id="tear-check-container" class="grid grid-cols-5 gap-3 mb-8"></div>
+
+            <h3 class="text-gray-800 font-black text-sm mb-4 flex items-center">
+                <span class="mr-2">♨️</span> 찜질 기록
+            </h3>
+            <button id="check-compress" onclick="toggleCompress()" class="check-btn w-full flex items-center justify-between p-5 border-2 border-gray-100 rounded-2xl transition-all">
+                <span class="font-bold text-gray-700">오늘의 찜질 완료</span>
+                <span id="compress-status" class="text-[10px] font-bold text-gray-300">미완료</span>
+            </button>
+        </div>
+
+        <!-- Settings -->
+        <details class="mb-6 group">
+            <summary class="list-none card p-5 flex justify-between items-center cursor-pointer font-bold text-gray-500 text-sm">
+                <div class="flex items-center">
+                    <span class="mr-2 text-lg">⚙️</span>
+                    <span>알림 시간 및 목표 설정</span>
+                </div>
+                <span class="group-open:rotate-180 transition-transform text-xs">▼</span>
+            </summary>
+            <div class="card p-6 mt-2 space-y-4 border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <span class="text-gray-700 font-bold text-xs">눈물액 횟수</span>
+                    <select id="tear-goal" onchange="handleGoalChange()" class="border-2 border-gray-50 rounded-lg p-2 text-sm bg-gray-50 outline-none">
+                        <option value="1">1회</option>
+                        <option value="2">2회</option>
+                        <option value="3">3회</option>
+                        <option value="4">4회</option>
+                        <option value="5">5회</option>
+                        <option value="6">6회</option>
+                    </select>
+                </div>
+                <div id="tear-times-inputs" class="space-y-3 pt-2"></div>
+                <div class="flex items-center justify-between pt-4 border-t border-dashed">
+                    <span class="text-gray-700 font-bold text-xs">♨️ 찜질 알림</span>
+                    <input type="time" id="compress-time" class="border-2 border-gray-50 rounded-lg p-2 text-sm bg-gray-50 outline-none">
+                </div>
+                <button onclick="saveSettings()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold text-sm shadow-xl active:bg-blue-700 transition">
+                    설정값 저장하기
+                </button>
+            </div>
+        </details>
+
+        <!-- History -->
+        <div class="card p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-gray-800 font-black text-sm tracking-tight">📊 최근 일주일 기록</h3>
+                <button onclick="clearHistory()" class="text-[9px] text-gray-300 font-bold uppercase tracking-tighter">데이터 초기화</button>
+            </div>
+            <div id="history-list" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <script>
+        let timerInterval;
+
+        function requestPermission() {
+            if (!("Notification" in window)) return;
+            Notification.requestPermission().then(p => {
+                if (p === "granted") document.getElementById('permission-banner').style.display = 'none';
+            });
+        }
+
+        const getTodayKey = () => new Date().toLocaleDateString('en-CA');
+
+        function handleGoalChange() {
+            const goal = parseInt(document.getElementById('tear-goal').value);
+            localStorage.setItem('tearGoal', goal);
+            renderTimeInputs();
+            updateUI();
+        }
+
+        function renderTimeInputs() {
+            const goal = parseInt(localStorage.getItem('tearGoal') || '3');
+            const container = document.getElementById('tear-times-inputs');
+            const savedTimes = JSON.parse(localStorage.getItem('tearAlarmTimes') || '[]');
+            container.innerHTML = `<p class="text-[9px] text-gray-400 font-black uppercase tracking-widest mb-1">각 회차별 알림 시간</p>`;
+            for (let i = 0; i < goal; i++) {
+                const defaultTime = savedTimes[i] || `${9 + (i * 2)}:00`;
+                container.innerHTML += `
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-500 text-[11px] font-bold">${i + 1}회차 푸시</span>
+                        <input type="time" class="tear-time-input border-2 border-gray-50 rounded-lg p-1 text-xs bg-white" value="${defaultTime}">
+                    </div>`;
+            }
+        }
+
+        function toggleTear(index) {
+            const today = getTodayKey();
+            const logs = JSON.parse(localStorage.getItem('eye_logs') || '{}');
+            if (!logs[today]) logs[today] = { tearCount: 0, tearTimes: [], compress: false };
+            if (index === logs[today].tearCount) {
+                logs[today].tearCount++;
+                logs[today].tearTimes.push(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }));
+            } else if (index === logs[today].tearCount - 1) {
+                logs[today].tearCount--;
+                logs[today].tearTimes.pop();
+            }
+            localStorage.setItem('eye_logs', JSON.stringify(logs));
+            updateUI();
+        }
+
+        function toggleCompress() {
+            const today = getTodayKey();
+            const logs = JSON.parse(localStorage.getItem('eye_logs') || '{}');
+            if (!logs[today]) logs[today] = { tearCount: 0, tearTimes: [], compress: false };
+            logs[today].compress = !logs[today].compress;
+            logs[today].compress_time = logs[today].compress ? new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+            localStorage.setItem('eye_logs', JSON.stringify(logs));
+            updateUI();
+        }
+
+        function saveSettings() {
+            const times = Array.from(document.querySelectorAll('.tear-time-input')).map(i => i.value);
+            localStorage.setItem('tearAlarmTimes', JSON.stringify(times));
+            localStorage.setItem('compressTime', document.getElementById('compress-time').value);
+            localStorage.setItem('tearGoal', document.getElementById('tear-goal').value);
+
+            startMonitoring();
+            alert("설정이 저장되었습니다.");
+        }
+
+        function clearHistory() {
+            if(confirm("모든 기록을 삭제할까요?")) {
+                localStorage.removeItem('eye_logs');
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            const today = getTodayKey();
+            const logs = JSON.parse(localStorage.getItem('eye_logs') || '{}');
+            const todayData = logs[today] || { tearCount: 0, tearTimes: [], compress: false };
+            const goal = parseInt(localStorage.getItem('tearGoal') || '3');
+
+            document.getElementById('main-count').innerText = todayData.tearCount;
+            document.getElementById('main-goal').innerText = `/ ${goal}`;
+            document.getElementById('progress-fill').style.width = `${Math.min((todayData.tearCount / goal) * 100, 100)}%`;
+
+            const compBadge = document.getElementById('compress-badge');
+            compBadge.innerText = todayData.compress ? "♨️ 찜질 완료" : "♨️ 찜질 전";
+            compBadge.className = todayData.compress
+                ? "text-[10px] font-bold px-3 py-1 rounded-full bg-green-100 text-green-600 shadow-sm"
+                : "text-[10px] font-bold px-3 py-1 rounded-full bg-gray-100 text-gray-400";
+
+            const container = document.getElementById('tear-check-container');
+            container.innerHTML = '';
+            for (let i = 0; i < goal; i++) {
+                const isActive = i < todayData.tearCount;
+                const btn = document.createElement('button');
+                btn.className = `check-btn-tear h-16 border-2 rounded-2xl font-black text-lg ${isActive ? 'active' : 'border-gray-50 text-gray-200 bg-gray-50'}`;
+                btn.innerText = i + 1;
+                btn.onclick = () => toggleTear(i);
+                container.appendChild(btn);
+            }
+
+            const compressBtn = document.getElementById('check-compress');
+            const compressStatus = document.getElementById('compress-status');
+            if (todayData.compress) {
+                compressBtn.classList.add('active', 'check-btn-compress');
+                compressStatus.innerText = `완료 (${todayData.compress_time})`;
+            } else {
+                compressBtn.classList.remove('active', 'check-btn-compress');
+                compressStatus.innerText = "미완료";
+            }
+
+            document.getElementById('last-tear-time').innerText =
+                todayData.tearTimes.length > 0 ? `최근: ${todayData.tearTimes[todayData.tearTimes.length - 1]}` : "";
+
+            renderHistory(logs);
+        }
+
+        function renderHistory(logs) {
+            const historyList = document.getElementById('history-list');
+            const keys = Object.keys(logs).sort().reverse().slice(0, 7);
+            const goal = parseInt(localStorage.getItem('tearGoal') || '3');
+
+            if (keys.length === 0) {
+                historyList.innerHTML = '<p class="text-gray-400 text-[11px] italic text-center py-10 uppercase">기록 없음</p>';
+                return;
+            }
+
+            historyList.innerHTML = keys.map(date => {
+                const data = logs[date];
+                return `
+                    <div class="flex justify-between items-center p-5 bg-gray-50 rounded-3xl border border-gray-100/50">
+                        <div>
+                            <p class="font-black text-gray-700 text-sm">
+                                ${date.substring(5).replace('-', '/')}
+                                ${date === getTodayKey() ? ' <span class="text-[9px] bg-blue-500 text-white px-1.5 py-0.5 rounded-md">TODAY</span>' : ''}
+                            </p>
+                            <p class="text-[9px] text-gray-400 font-bold mt-1 tracking-tight">
+                                ${(data.tearTimes || []).join(' · ')}
+                            </p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-blue-600 font-black text-base italic">💧 ${data.tearCount}<span class="text-xs text-blue-200 ml-0.5">/${goal}</span></p>
+                            <p class="${data.compress ? 'text-green-500' : 'text-gray-300'} font-black text-[9px] tracking-tighter">
+                                ${data.compress ? '♨️ 완료' : '♨️ 미완료'}
+                            </p>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        /* =========================
+           알림 로직 (2번 패치)
+           - 15초마다 체크 (1초 타이머 제거)
+           - 같은 분 중복 알림 방지
+           - 백그라운드 갔다가 돌아오면 즉시 체크
+        ========================= */
+
+        function shouldNotifyThisMinute(key) {
+            const now = new Date();
+            const minuteKey =
+                `${getTodayKey()}_${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}_${key}`;
+
+            const last = localStorage.getItem("lastNotifiedKey");
+            if (last === minuteKey) return false;
+
+            localStorage.setItem("lastNotifiedKey", minuteKey);
+            return true;
+        }
+
+        function sendNotification(title, body) {
+            if (!("Notification" in window)) return;
+            if (Notification.permission !== "granted") return;
+
+            try {
+                new Notification(title, { body });
+            } catch (e) {
+                // iOS 일부 환경에서 예외가 날 수 있어 조용히 무시
+            }
+        }
+
+        function checkAlarmsOnce() {
+            const now = new Date();
+            const currentTime =
+                `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const tearAlarms = JSON.parse(localStorage.getItem('tearAlarmTimes') || '[]');
+            tearAlarms.forEach((time, index) => {
+                if (currentTime === time && shouldNotifyThisMinute(`tear_${index}`)) {
+                    sendNotification(`💧 눈물액 ${index + 1}회차!`, "지금 바로 인공눈물을 넣고 기록하세요.");
+                }
+            });
+
+            const compressTime = localStorage.getItem('compressTime');
+            if (compressTime && currentTime === compressTime && shouldNotifyThisMinute("compress")) {
+                sendNotification("♨️ 눈 찜질 시간!", "눈의 피로를 풀어줄 시간입니다.");
+            }
+        }
+
+        function setupVisibilityWakeup() {
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    checkAlarmsOnce();
+                }
+            });
+        }
+
+        function startMonitoring() {
+            if (timerInterval) clearInterval(timerInterval);
+
+            // 시작하자마자 한 번 체크
+            checkAlarmsOnce();
+
+            // 15초마다 체크
+            timerInterval = setInterval(() => {
+                checkAlarmsOnce();
+            }, 15000);
+        }
+
+        window.onload = () => {
+            document.getElementById('tear-goal').value = localStorage.getItem('tearGoal') || "3";
+            document.getElementById('compress-time').value = localStorage.getItem('compressTime') || "22:00";
+
+            if (Notification.permission === "granted") {
+                document.getElementById('permission-banner').style.display = 'none';
+            }
+
+            renderTimeInputs();
+            updateUI();
+
+            setupVisibilityWakeup();
+            startMonitoring();
+        };
+    </script>
+</body>
+</html>
